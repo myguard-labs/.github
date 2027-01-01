@@ -1,68 +1,107 @@
-# myguard labs
+# MyGuard Labs · nginx modules and Linux infrastructure security
 
-Security-focused infrastructure software: hardened nginx/Angie modules, a
-mail-filtering stack in Go, and OWASP CRS hardening plugins — everything
-packaged and served as ready-to-install Debian/Ubuntu packages at
-**[deb.myguard.nl](https://deb.myguard.nl)**.
+We build open-source nginx and Angie modules, mail security tools and OWASP
+Core Rule Set plugins. Our [Debian and Ubuntu APT repository][apt] ships
+HTTP/3 builds of nginx and Angie, dynamic modules and packages for Rspamd,
+Dovecot, ClamAV and ModSecurity. The lab coat is optional. Run `nginx -t`
+before the reload.
 
-## Package repository — [deb.myguard.nl](https://deb.myguard.nl)
+## Install nginx and Angie modules
 
-Our APT repository ships [nginx](https://deb.myguard.nl/nginx-modules/) and
-[Angie](https://deb.myguard.nl/angie-modules-optimized-extended/) builds with
-HTTP/3, compile-time hardening, and a large set of dynamic modules, plus
-supporting packages (rspamd, dovecot, clamav, libmodsecurity, lua-resty, and
-more) for Debian and Ubuntu on amd64 + arm64. Install instructions, the full
-package index, and in-depth articles live on the site. Full directive
-reference for every module: [modules synopsis](https://deb.myguard.nl/nginx/modules-synopsis/).
-Bugs and requests go to the
-[deb.myguard.nl issue tracker](https://github.com/myguard-labs/deb.myguard.nl).
+Start with the [nginx packages][nginx-packages] or
+[Angie packages][angie-packages]. The [module directive reference][directives]
+shows what to put in the config. Send packaging bugs to the
+[APT package tracker][package-issues].
 
-## nginx / Angie modules
+### TLS, caching and compression
 
-Dynamic modules, all shipped pre-built in the APT repo:
+- [nginx-autocert-module] obtains and renews TLS certificates via ACME.
+- [nginx-cache-turbo-module] caches pages in shared memory and serves stale
+  responses while it refreshes the cache.
+- [nginx-strip-filter-module] minifies HTML, CSS, JavaScript and JSON response
+  bodies.
+- [nginx-zstd-module] adds Zstandard response compression.
+- [nginx-filter-zlibng2-module] adds gzip compression using zlib-ng 2.x.
+- [nginx-autocompress-module] selects response compression using content and
+  resource signals.
 
-- [nginx-cache-turbo-module](https://github.com/myguard-labs/nginx-cache-turbo-module) — edge page cache: shared-memory cache, stale-while-revalidate, probabilistic single-flight refresh
-- [nginx-strip-filter-module](https://github.com/myguard-labs/nginx-strip-filter-module) — smart HTML/CSS/JS/JSON response-body minifier
-- [nginx-error-abuse-module](https://github.com/myguard-labs/nginx-error-abuse-module) — rate-limits clients that hammer your site with 404s
-- [nginx-autocert-module](https://github.com/myguard-labs/nginx-autocert-module) — automatic certificates via the ACME protocol
-- [nginx-zstd-module](https://github.com/myguard-labs/nginx-zstd-module) — Zstandard compression, fixed and maintained
-- [nginx-http-shield-module](https://github.com/myguard-labs/nginx-http-shield-module) — *upcoming*: legacy-exploit floor, ~400 compiled-in signatures (Log4Shell, Shellshock, SQLi, traversal, RCE chains, SSRF) in one Aho-Corasick pass, ~1 µs/request. Not a WAF — ModSecurity/Coraza + CRS stay the front line; this is the last line of defense for hosters who don't control what their customers install
-- [nginx-http-sentinel-module](https://github.com/myguard-labs/nginx-http-sentinel-module) — *experimental*: client reputation + JA4+ fingerprinting + AI-scraper tarpit
-- [nginx-test-harness](https://github.com/myguard-labs/nginx-test-harness) — how we test the modules above: functional + leak testing in C (fd/cycle-pool deltas, fault injection), runs the same rule files on nginx and Angie ([guide](https://deb.myguard.nl/articles/nginx-test-harness/))
+### Request filtering and module development
 
-## Mail security stack
+- [nginx-error-abuse-module] rate-limits clients that keep racking up errors.
+  The 404s have had enough.
+- [nginx-http-shield-module] filters requests that match common legacy exploit
+  signatures.
+- [nginx-http-sentinel-module] experiments with client reputation, JA4+
+  fingerprinting and scraper throttling.
+- [nginx-rust-waf] is a planned nginx module for running OWASP CRS in Rust.
+- [nginx-module-testkit] runs functional and leak tests against nginx and Angie.
+  [nginx-skeleton-module] gives a new dynamic module somewhere to start.
 
-Out-of-process attachment analysis and hash-clearinghouse clients, built for
-busy rspamd/SpamAssassin pipelines:
+## Mail security and mailbox administration
 
-- [mailstrix](https://github.com/myguard-labs/mailstrix) — the owl that finds malware hiding in your mail: recursively unwraps OLE2/OOXML, VBA, RTF, PDF, and nested archives until YARA rules can see the dangerous bits
-- [gozer](https://github.com/myguard-labs/gozer) — standalone Go binary bundling DCC/Razor/Pyzor with an HTTP backend
-- [gazor](https://github.com/myguard-labs/gazor) / [gyzor](https://github.com/myguard-labs/gyzor) / [gdcc](https://github.com/myguard-labs/gdcc) — pure-Go clients for Razor 2, Pyzor, and DCC — each a library, CLI, and daemon
-- [rspamd-dcc-razor-pyzor](https://github.com/myguard-labs/rspamd-dcc-razor-pyzor) — rspamd plugin + Docker image wiring the Go clients in, with optional Redis caching
-- [rspamd-olefy](https://github.com/myguard-labs/rspamd-olefy) — front-end wrapping oletools VBA-macro scanning for rspamd
-- [rspamd-kam-rules](https://github.com/myguard-labs/rspamd-kam-rules) — SpamAssassin KAM rules transpiled to rspamd
+- [Mailstrix] unwraps nested attachments and scans them with YARA. If an Office
+  file turns up inside an archive inside another archive, the owl keeps digging.
+- [Gozer] runs DCC, Razor and Pyzor behind one HTTP service. Its Go clients are
+  [gdcc] for DCC, [gazor] for Razor 2 and [gyzor] for Pyzor.
+- [rspamd-dcc-razor-pyzor] connects the three services to Rspamd.
+  [rspamd-olefy] fronts VBA macro scanning, and [rspamd-kam-rules] converts
+  SpamAssassin KAM rules for Rspamd.
+- [ViMbAdmin] is a modernised PHP panel for Postfix and Dovecot virtual domains,
+  mailboxes and aliases.
 
-## OWASP CRS / ModSecurity plugins
+## OWASP CRS plugins for WordPress, ViMbAdmin and Vaultwarden
 
-False-positive exclusions plus opt-in positive-security allowlists for apps
-behind [OWASP CRS](https://coreruleset.org/) 4.x:
+The [WordPress hardening plugin][wordpress-hardening-plugin], [ViMbAdmin CRS
+plugin][vimbadmin-crs-plugin] and [Vaultwarden CRS plugin][vaultwarden-crs-plugin]
+handle application-specific rules and exclusions for the [OWASP Core Rule Set][crs].
+A login form should survive its own firewall.
 
-- [wordpress-hardening-plugin](https://github.com/myguard-labs/wordpress-hardening-plugin) — harden WordPress behind CRS
-- [vimbadmin-crs-plugin](https://github.com/myguard-labs/vimbadmin-crs-plugin) — CRS plugin for ViMbAdmin
-- [vaultwarden-crs-plugin](https://github.com/myguard-labs/vaultwarden-crs-plugin) — CRS plugin for Vaultwarden (Bitwarden), JSON-API aware
+## Static analysis, containers and the parts drawer
 
-## Also here
+- [ast-grep-essentials] contains static analysis rules for security and
+  correctness, with regression cases.
+- [dockerized] has the Docker build and stack recipes. Find the images on
+  [Docker Hub][docker-hub].
+- [build_psol] is the archived PageSpeed Optimization Library build tooling.
 
-- [ViMbAdmin](https://github.com/myguard-labs/ViMbAdmin) — modernised 2026 fork of the virtual mailbox admin panel
-- [dockerized](https://github.com/myguard-labs/dockerized) — the Docker stacks we run in production; images on [Docker Hub](https://hub.docker.com/u/eilandert)
-- [build_psol](https://github.com/myguard-labs/build_psol) — build scripts for the PageSpeed Optimization Library (PSOL) (archived)
+[Browse MyGuard Labs repositories][org-repos], visit
+[Thijs Eilander's sysadmin bench][personal], or find the package feeds, images
+and project links in the [MyGuard project directory][directory].
 
-## Links
-
-- APT repo + blog: [deb.myguard.nl](https://deb.myguard.nl)
-- nginx stack + modules: [deb.myguard.nl/nginx-modules](https://deb.myguard.nl/nginx-modules/)
-- Angie stack + modules: [deb.myguard.nl/angie-modules-optimized-extended](https://deb.myguard.nl/angie-modules-optimized-extended/)
-- Module directive reference: [deb.myguard.nl/nginx/modules-synopsis](https://deb.myguard.nl/nginx/modules-synopsis/)
-- Package issues: [myguard-labs/deb.myguard.nl](https://github.com/myguard-labs/deb.myguard.nl)
-- Docker Hub: [hub.docker.com/u/eilandert](https://hub.docker.com/u/eilandert)
-- Find us on Discord: [deb.myguard.nl/contact](https://deb.myguard.nl/contact/)
+[angie-packages]: https://deb.myguard.nl/angie-modules-optimized-extended/
+[apt]: https://deb.myguard.nl/
+[ast-grep-essentials]: https://github.com/myguard-labs/ast-grep-essentials
+[build_psol]: https://github.com/myguard-labs/build_psol
+[crs]: https://coreruleset.org/
+[directory]: https://deb.myguard.nl/where-to-find-us/
+[directives]: https://deb.myguard.nl/nginx/modules-synopsis/
+[docker-hub]: https://hub.docker.com/u/eilandert
+[dockerized]: https://github.com/myguard-labs/dockerized
+[gazor]: https://github.com/myguard-labs/gazor
+[gdcc]: https://github.com/myguard-labs/gdcc
+[Gozer]: https://github.com/myguard-labs/gozer
+[gyzor]: https://github.com/myguard-labs/gyzor
+[Mailstrix]: https://github.com/myguard-labs/mailstrix
+[nginx-autocert-module]: https://github.com/myguard-labs/nginx-autocert-module
+[nginx-autocompress-module]: https://github.com/myguard-labs/nginx-autocompress-module
+[nginx-cache-turbo-module]: https://github.com/myguard-labs/nginx-cache-turbo-module
+[nginx-error-abuse-module]: https://github.com/myguard-labs/nginx-error-abuse-module
+[nginx-filter-zlibng2-module]: https://github.com/myguard-labs/nginx-filter-zlibng2-module
+[nginx-http-sentinel-module]: https://github.com/myguard-labs/nginx-http-sentinel-module
+[nginx-http-shield-module]: https://github.com/myguard-labs/nginx-http-shield-module
+[nginx-module-testkit]: https://github.com/myguard-labs/nginx-module-testkit
+[nginx-packages]: https://deb.myguard.nl/nginx-modules/
+[nginx-rust-waf]: https://github.com/myguard-labs/nginx-rust-waf
+[nginx-skeleton-module]: https://github.com/myguard-labs/nginx-skeleton-module
+[nginx-strip-filter-module]: https://github.com/myguard-labs/nginx-strip-filter-module
+[nginx-zstd-module]: https://github.com/myguard-labs/nginx-zstd-module
+[org-repos]: https://github.com/orgs/myguard-labs/repositories
+[package-issues]: https://github.com/myguard-labs/deb.myguard.nl/issues
+[personal]: https://github.com/eilandert
+[rspamd-dcc-razor-pyzor]: https://github.com/myguard-labs/rspamd-dcc-razor-pyzor
+[rspamd-kam-rules]: https://github.com/myguard-labs/rspamd-kam-rules
+[rspamd-olefy]: https://github.com/myguard-labs/rspamd-olefy
+[vaultwarden-crs-plugin]: https://github.com/myguard-labs/vaultwarden-crs-plugin
+[ViMbAdmin]: https://github.com/myguard-labs/ViMbAdmin
+[vimbadmin-crs-plugin]: https://github.com/myguard-labs/vimbadmin-crs-plugin
+[wordpress-hardening-plugin]: https://github.com/myguard-labs/wordpress-hardening-plugin
